@@ -1,5 +1,4 @@
-import { useState } from "react";
-
+/** Left sidebar for creating, switching, renaming, and deleting chat threads in localStorage. */
 const Sidebar = ({
   chats,
   activeChatId,

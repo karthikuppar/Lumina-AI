@@ -1,3 +1,12 @@
+/**
+ * Root Lumina AI Application Component.
+ *
+ * Data Flow:
+ * 1. Sidebar manages multiple local chat threads (persisted in localStorage).
+ * 2. InputBar captures text, voice input (useSpeechRecognition), and optional images (fileUtils).
+ * 3. sendMessage() appends the user message, calls chatService.sendChatMessage() -> POST /chat,
+ *    renders the assistant's Markdown reply in ChatWindow, and triggers voice output (useSpeechSynthesis).
+ */
 import { useState, useRef, useEffect } from "react";
 import AnimatedBackground from "./layout/AnimatedBackground";
 import Header from "./layout/Header";
@@ -46,6 +55,21 @@ useEffect(() => {
     }
   }, [chats, activeChatId]);
 
+  useEffect(() => {
+    try {
+      const serializableChats = chats.map(chat => ({
+        ...chat,
+        messages: chat.messages.map(({ image, ...rest }) =>
+          image && !image.startsWith("blob:") ? { ...rest, image } : rest
+        ),
+      }));
+      localStorage.setItem("Lumina_chats", JSON.stringify(serializableChats));
+      localStorage.setItem("Lumina_active_chat", JSON.stringify(activeChatId));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [chats, activeChatId]);
+
   const activeChat = chats.find(chat => chat.id === activeChatId);
 
   /* -------------------- REFS -------------------- */
@@ -62,8 +86,9 @@ useEffect(() => {
   /* -------------------- SEND MESSAGE -------------------- */
 
   const sendMessage = async () => {
-    if (!input.trim() || loading) return;
+    if ((!input.trim() && !attachedFile) || loading) return;
 
+    const currentInput = input.trim() || "Analyze and remember this photo.";
     let base64Image = null;
     let imagePreview = null;
 
@@ -80,18 +105,17 @@ useEffect(() => {
               ...chat,
               messages: [
                 ...chat.messages,
-                { role: "user", content: input, image: imagePreview }
+                { role: "user", content: currentInput, image: imagePreview }
               ]
             }
           : chat
       )
     );
 
-    const currentInput = input;
     setInput("");
     setAttachedFile(null);
     setLoading(true);
-    setActiveSteps([]);
+    setActiveSteps([{ id: 0, status: "Connecting to Lumina AI...", icon: "⏳" }]);
 
     try {
       /* ---- API CALL (UNCHANGED) ---- */
@@ -101,34 +125,52 @@ useEffect(() => {
         setActiveSteps(data.steps);
       }
 
-      setTimeout(() => {
-        /* ---- Add Lumina AI reply to active chat ---- */
-        setChats(prev =>
-          prev.map(chat =>
-            chat.id === activeChatId
-              ? {
-                  ...chat,
-                  messages: [
-                    ...chat.messages,
-                    {
-                      role: "Lumina",
-                      content: data.reply || data.response,
-                      source: data.source
-                    }
-                  ]
-                }
-              : chat
-          )
-        );
+      const replyText = data.reply || data.response || "⚠️ Empty response received from Lumina backend.";
 
-        speak(data.reply || data.response);
-        setLoading(false);
-        setActiveSteps([]);
-      }, 800);
+      /* ---- Add Lumina AI reply to active chat ---- */
+      setChats(prev =>
+        prev.map(chat =>
+          chat.id === activeChatId
+            ? {
+                ...chat,
+                messages: [
+                  ...chat.messages,
+                  {
+                    role: "Lumina",
+                    content: replyText,
+                    source: data.source
+                  }
+                ]
+              }
+            : chat
+        )
+      );
+
+      setLoading(false);
+      setActiveSteps([]);
+      speak(replyText);
 
     } catch (error) {
       console.error("Lumina Offline", error);
+      const detail = error?.response?.data?.detail || error?.message || "Could not reach Lumina backend.";
+      setChats(prev =>
+        prev.map(chat =>
+          chat.id === activeChatId
+            ? {
+                ...chat,
+                messages: [
+                  ...chat.messages,
+                  {
+                    role: "Lumina",
+                    content: `⚠️ Error getting reply: ${detail}`
+                  }
+                ]
+              }
+            : chat
+        )
+      );
       setLoading(false);
+      setActiveSteps([]);
     }
   };
 

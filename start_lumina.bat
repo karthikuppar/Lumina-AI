@@ -1,10 +1,12 @@
 @echo off
 echo Starting Lumina AI Stack...
 
-:: Start Backend
-start cmd /k "cd backend && python main.py"
+:: Start Backend using the project virtual environment
+start "Lumina Backend" cmd /k "cd backend && ..\.venv\Scripts\python.exe main.py"
 
 :: Start Frontend
-start cmd /k "cd frontend && npm run dev"
+start "Lumina Frontend" cmd /k "cd frontend && npm run dev"
 
-echo Lumina AI is warming up. Check the new windows for status!
+echo Lumina AI is running!
+echo Backend:  http://127.0.0.1:8080
+echo Frontend: http://localhost:5173

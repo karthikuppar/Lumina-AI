@@ -1,18 +1,50 @@
-# React + Vite
+# Lumina AI — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite + Tailwind CSS chat interface for Lumina AI.
 
-Currently, two official plugins are available:
+## How the Frontend Connects
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```text
+User Input (Text / Mic / Image)
+  └─▶ InputBar.jsx ──▶ App.jsx (sendMessage)
+                         ├─▶ utils/fileUtils.js (convertToBase64)
+                         ├─▶ services/chatService.js ──▶ POST http://localhost:8080/chat
+                         ├─▶ ChatWindow.jsx (MessageBubble + ThinkingSteps)
+                         ├─▶ hooks/useSpeechSynthesis.js (voice reply)
+                         └─▶ localStorage ("Lumina_chats", "Lumina_active_chat")
+```
 
-## React Compiler
+## Directory Map (`src/`)
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+- **`App.jsx`**: Central chat state (`chats`, `activeChatId`, `loading`, `activeSteps`, `attachedFile`, `expandedImage`), `localStorage` sync, and backend API orchestration.
+- **`services/chatService.js`**: Sends `POST /chat` requests via Axios (`VITE_API_URL` or `http://localhost:8080`).
+- **`layout/`**:
+  - `Header.jsx`: Top navigation banner.
+  - `Sidebar.jsx`: Multi-chat drawer (`+ New Chat`, rename, switch, delete).
+  - `AnimatedBackground.jsx`: Ambient background gradients with Framer Motion.
+- **`components/Chat/`**:
+  - `ChatWindow.jsx`: Scrollable message feed + `ThinkingSteps` indicator.
+  - `MessageBubble.jsx`: Renders user/Lumina messages with Markdown (`react-markdown`) and syntax-highlighted code blocks (`react-syntax-highlighter`).
+  - `ThinkingSteps.jsx`: Displays backend progress steps (`Querying long-term memory...`, `Searching the live web...`, etc.).
+  - `WelcomeScreen.jsx`: Empty-chat landing view.
+- **`components/Input/`**:
+  - `InputBar.jsx`: Attachment button, `MicButton`, text input, and `Send` button.
+  - `MicButton.jsx`: Voice dictation toggle.
+  - `FilePreview.jsx`: Shows attached-image pill with remove action.
+- **`components/UI/`**:
+  - `Lightbox.jsx`: Fullscreen zoom modal for shared images.
+  - `LoaderDots.jsx`: Animated waiting dots.
+- **`hooks/`**:
+  - `useAutoScroll.js`: Auto-scrolls chat container on new messages.
+  - `useSpeechRecognition.js`: Browser Web Speech API dictation hook.
+  - `useSpeechSynthesis.js`: Browser text-to-speech output hook.
 
-Note: This will impact Vite dev & build performances.
+## Running the Frontend
 
-## Expanding the ESLint configuration
+```powershell
+cd frontend
+npm install
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Runs at `http://localhost:5173`.

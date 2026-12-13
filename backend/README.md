@@ -1,48 +1,34 @@
-# LUMINA AI
+# Lumina AI — Backend
 
-Minimal instructions to run the backend and frontend locally.
+FastAPI backend powering local Ollama inference, multi-layer persistent memory, photo identification, C++ local fact lookup, and hybrid Tavily web search.
 
-## Prerequisites
-- Python 3.10-3.13 recommended (Python 3.14 may show Pydantic warnings).
-- Node.js (18+ recommended) and npm.
-- (Optional) Ollama installed & running if you want local LLM inference via `langchain_ollama`.
+## Module Breakdown
 
-## Backend (FastAPI)
-1. Create and activate a virtual environment:
+| File | Responsibility |
+| :--- | :--- |
+| `main.py` | FastAPI app (`/` health check, `/chat` orchestration, `/upload` file endpoint) and Ollama model initialization (`llm`, `router_llm`, `vision_llm`). |
+| `config.py` | Filesystem paths (`DB_PATH`, `CHROMA_PATH`, `UPLOAD_DIR`, `PHOTO_DIR`), proxy bypass (`NO_PROXY`), `TAVILY_API_KEY`, model IDs, and server port (`8080`). |
+| `memory.py` | SQLite initialization (`profile`, `history`, `facts`, `photos`), ChromaDB vector search (`nomic-embed-text`), photo SHA-256 hashing/storage, dynamic fact extraction, and `search_engine.exe` C++ bridge. |
+| `search.py` | `live_web_search()` using `TavilySearch` and the 3-tier `should_use_live_search()` router (fast-skip personal/coding, fast-trigger live keywords, LLM classifier fallback). |
+| `prompts.py` | Prompt templates: `build_system_prompt()`, `build_vision_prompt()`, and `build_live_search_prompt()`. |
+| `engine/` | C++ helper (`search.cpp` → `search_engine.exe`) reading `knowledge.txt` for static local facts and sentiment vibe. |
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
+## Persistent Storage (`memory.db` & `chroma_db/`)
 
-2. Install dependencies:
+- **`profile` (`key`, `value`)**: Core user identity (`name`, `academic_status`, `field`, `role`, `tech`).
+- **`facts` (`id`, `fact`, `created_at`)**: Personal statements automatically extracted from chat messages and labeled photos.
+- **`history` (`id`, `role`, `content`)**: Full conversation log; the last 12 balanced messages are replayed into every `/chat` call.
+- **`photos` (`id`, `image_hash`, `person_name`, `caption`, `file_path`, `created_at`)**: Uploaded images stored in `uploads/photos/` with SHA-256 hash and visual description for re-identification.
+- **`chroma_db/`**: Long-term semantic vector store indexed with `nomic-embed-text`.
 
-```powershell
-python -m pip install --upgrade pip
-python -m pip install -r backend/requirements.txt
-```
+## Running the Backend
 
-3. Run the server:
-
-```powershell
-uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
-```
-
-The API will be available at `http://127.0.0.1:8000` (example: `/profile`).
-
-## Frontend (Vite + React)
-1. Install dependencies and run dev server:
+From the repository root (with `.venv` created and dependencies installed):
 
 ```powershell
-cd frontend
-npm install
-npm run dev
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+cd backend
+..\.venv\Scripts\python.exe main.py
 ```
 
-The frontend dev server typically runs at `http://localhost:5173` and is configured to call the backend at `http://127.0.0.1:8000`.
-
-## Notes
-- The backend uses `langchain_ollama` — if you do not have Ollama, remove or adapt the usage in `backend/main.py`.
-- A local SQLite file `backend/memory.db` is used for simple persistence and is ignored by `.gitignore`.
-
-
+The server listens on `http://127.0.0.1:8080` and connects to Ollama at `http://localhost:11434`.

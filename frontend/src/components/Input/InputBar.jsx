@@ -1,3 +1,4 @@
+/** Bottom composer bar for image attachment, voice dictation (MicButton), text input, and Send. */
 import MicButton from "./MicButton";
 import FilePreview from "./FilePreview";
 

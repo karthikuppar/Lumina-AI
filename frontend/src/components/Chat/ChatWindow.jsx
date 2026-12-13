@@ -1,3 +1,4 @@
+/** Main scrollable message list displaying WelcomeScreen, MessageBubble items, and ThinkingSteps. */
 import MessageBubble from "./MessageBubble";
 import WelcomeScreen from "./WelcomeScreen";
 import ThinkingSteps from "./ThinkingSteps";
